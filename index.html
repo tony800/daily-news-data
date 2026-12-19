@@ -447,14 +447,15 @@ function clearFilters(){
 $("filterhint-clear").addEventListener("click",clearFilters);
 $("clearFiltersBtn").addEventListener("click",clearFilters);
 
+/* 条目描述只显示 descriptionZh（按 README 核对过的版本，和公众号同一份）。
+   summaryZh 是生成端旧转述，带「值得看它如何……」这类评价尾巴，不再上页面；
+   descriptionZh 缺了就空着，不拿旧转述凑数。summaryZh 只留给搜索匹配，搜旧词还能找到。 */
 function detailHTML(it){
   const d=it.detail||{};
   const sec=(t,v)=>v?`<h5>${t}</h5><p>${esc(v)}</p>`:"";
-  const hasDetail=d.what||d.problem||(d.features&&d.features.length)||d.who||d.tryIt||d.maturity||d.testView;
   return `${sec("它是什么",d.what)}${sec("解决什么问题",d.problem)}
     ${d.features&&d.features.length?`<h5>核心功能</h5><ul>${d.features.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}
     ${sec("适合谁",d.who)}${sec("上手方式",d.tryIt)}${sec("状态与限制",d.maturity)}${sec("测开视角",d.testView)}
-    ${hasDetail?"":`<p>${esc(it.summaryZh||"")}</p>`}
     <p class="links"><a href="https://github.com/${esc(it.fullName)}" target="_blank" rel="noopener">GitHub 仓库</a>
       ${it.sourceUrl?`　·　<a href="${esc(it.sourceUrl)}" target="_blank" rel="noopener">数据来源（${esc(it.sourceName||"")}）</a>`:""}</p>`;
 }
@@ -480,7 +481,7 @@ function render(){
   items=items.filter(it=>{
     if(curCat!=="全部" && it.category!==curCat) return false;
     if($("onlytest").checked && (it.testDevRelevance||0)<3) return false;
-    if(q && !(it.fullName+" "+(it.summaryZh||"")+" "+(it.tags||[]).join(" ")).toLowerCase().includes(q)) return false;
+    if(q && !(it.fullName+" "+(it.descriptionZh||"")+" "+(it.summaryZh||"")+" "+(it.tags||[]).join(" ")).toLowerCase().includes(q)) return false;
     return true;
   });
   const s=$("sort").value;
@@ -501,7 +502,7 @@ function render(){
         <span class="brank">${it.rank}</span>
         <span class="bmain">
           <span class="bname">${esc(it.fullName)}${moveHTML(it)}</span>
-          <span class="bsum">${esc(it.summaryZh||"")}</span>
+          ${it.descriptionZh?`<span class="bsum">${esc(it.descriptionZh)}</span>`:""}
           <span class="bmeta">总 star <b>${fmt(it.totalStars)}</b> · forks <b>${fmt(it.forks)}</b>${it.language?` · ${esc(it.language)}`:""}${it.license?` · ${esc(it.license)}`:""} · 创建 ${esc(it.createdAt||"—")} · 活跃 ${esc(it.pushedAt||"—")}${it.category?` · ${esc(it.category)}`:""} · 测开相关 ${it.testDevRelevance||0}/5${byRelSort?` · 原榜第 ${it.rank} 位`:""}${(it.tags&&it.tags.length)?` · ${it.tags.map(esc).join(" · ")}`:""}</span>
         </span>
         <span class="bdelta">${it.delta!=null?`<b>+${fmt(it.delta)}</b><span>${esc(it.deltaLabel||"")}</span>`:`<b>${fmt(it.totalStars)}</b><span>${esc(it.deltaLabel||"总 star")}</span>`}${it.starsPerDay?`<span>${fmt(it.starsPerDay)} 星/天</span>`:""}</span>
