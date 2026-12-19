@@ -16,6 +16,8 @@
   --accent:#1e3d59; --accent-soft:#edf1f4;
   --fact-bg:#f3f0e7; --fact-ink:#1b1a17;
   --danger:#8c2f26; --danger-bg:#f8edea;
+  --move-up:#a13d33; --move-up-bg:#f4e4e0;
+  --move-down:#38684a; --move-down-bg:#e3ede4;
   --serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
   --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -24,7 +26,9 @@
     --line:#2d2c27; --line-strong:#45433a;
     --accent:#9dbfdd; --accent-soft:#1a232e;
     --fact-bg:#1e1d19; --fact-ink:#e9e5d9;
-    --danger:#e59a8f; --danger-bg:#2b1b17; }
+    --danger:#e59a8f; --danger-bg:#2b1b17;
+    --move-up:#dfa39a; --move-up-bg:#33201d;
+    --move-down:#95bfa2; --move-down-bg:#1e2b21; }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -144,6 +148,14 @@ article.story.is-read .read-link{color:var(--accent);font-weight:700}
 .brow-head:hover .bname{color:var(--accent)}
 .brank{font-family:var(--serif);font-size:22px;font-weight:900;color:var(--faint);line-height:1.35;flex:none;width:40px}
 .brow.top3 .brank{color:var(--accent)}
+/* 排名升降角标（wang 2026-12-19）：上升红、下降绿，国内红涨绿跌习惯；
+   低饱和色配浅底，扫一眼分得清、盯着不刺眼；新和 - 中性，不抢红绿。 */
+.bmove{display:inline-block;vertical-align:2px;margin-left:8px;padding:1px 7px;border-radius:999px;
+  font-size:12px;font-weight:700;line-height:1.5;letter-spacing:.02em;white-space:nowrap}
+.bmove.up{color:var(--move-up);background:var(--move-up-bg)}
+.bmove.down{color:var(--move-down);background:var(--move-down-bg)}
+.bmove.new{color:var(--muted);background:var(--fact-bg)}
+.bmove.same{color:var(--faint);background:transparent;font-weight:400;padding:1px 2px}
 .bmain{flex:1;min-width:0}
 .bname{display:block;font-size:18.5px;font-weight:700;line-height:1.45;word-break:break-all}
 .bsum{display:block;font-size:15px;line-height:1.75;color:var(--ink);margin-top:4px}
@@ -446,6 +458,19 @@ function detailHTML(it){
     <p class="links"><a href="https://github.com/${esc(it.fullName)}" target="_blank" rel="noopener">GitHub 仓库</a>
       ${it.sourceUrl?`　·　<a href="${esc(it.sourceUrl)}" target="_blank" rel="noopener">数据来源（${esc(it.sourceName||"")}）</a>`:""}</p>`;
 }
+/* 昨日同榜名次，拉到昨日归档后填；null 表示还没拉到或昨日无归档，此时不标角标，不瞎猜。
+   口径和公众号 build_wechat.py 一致：逐榜各算各的，名次用 rank 字段，新/↑N/↓N/-。 */
+let PREV_RANKS=null;
+function moveHTML(it){
+  const prev=PREV_RANKS && PREV_RANKS[curBoard];
+  if(!prev) return "";
+  const p=prev[it.fullName];
+  if(p==null) return `<span class="bmove new">新</span>`;
+  const d=p-(it.rank||0);
+  if(d>0) return `<span class="bmove up">↑${d}</span>`;
+  if(d<0) return `<span class="bmove down">↓${-d}</span>`;
+  return `<span class="bmove same">-</span>`;
+}
 function render(){
   if(!ED_CUR) return;
   const board=(ED_CUR.boards||{})[curBoard]||{items:[],windowLabel:"",note:""};
@@ -475,7 +500,7 @@ function render(){
       <button type="button" class="brow-head" aria-expanded="false">
         <span class="brank">${it.rank}</span>
         <span class="bmain">
-          <span class="bname">${esc(it.fullName)}</span>
+          <span class="bname">${esc(it.fullName)}${moveHTML(it)}</span>
           <span class="bsum">${esc(it.summaryZh||"")}</span>
           <span class="bmeta">总 star <b>${fmt(it.totalStars)}</b> · forks <b>${fmt(it.forks)}</b>${it.language?` · ${esc(it.language)}`:""}${it.license?` · ${esc(it.license)}`:""} · 创建 ${esc(it.createdAt||"—")} · 活跃 ${esc(it.pushedAt||"—")}${it.category?` · ${esc(it.category)}`:""} · 测开相关 ${it.testDevRelevance||0}/5${byRelSort?` · 原榜第 ${it.rank} 位`:""}${(it.tags&&it.tags.length)?` · ${it.tags.map(esc).join(" · ")}`:""}</span>
         </span>
@@ -659,6 +684,7 @@ function renderAll(){
         try{ renderAll(); }
         catch(e){ ED_CUR=null; if(window.console) console.error(e); showError(true); return; }
         $("status").hidden=true; $("mastnav").hidden=false; $("content").hidden=false;
+        loadPrev(best.date);
         /* 正文刚从隐藏变出来，浏览器早先对 #锚点 的定位没生效，补一次 */
         if(location.hash){
           try{
@@ -675,6 +701,38 @@ function renderAll(){
       }
       showError(false);
     });
+  }
+  /* 升降角标的数据：当期日期前一天的归档，和数据同源优先、远程源兜底。
+     拉不到（那天没出刊、归档过期）就不标角标，正文照常读，不报错、不瞎猜。 */
+  function loadPrev(date){
+    var d=new Date(date+"T00:00:00Z"); if(isNaN(d)) return;
+    d.setUTCDate(d.getUTCDate()-1);
+    var prev=d.toISOString().slice(0,10), path="archive/edition-"+prev+".json";
+    var urls=[path,
+      "https://raw.githubusercontent.com/tony800/daily-news-data/main/"+path,
+      "https://cdn.jsdelivr.net/gh/tony800/daily-news-data@main/"+path];
+    (function next(i){
+      if(i>=urls.length) return;
+      fetch(urls[i]+"?t="+Date.now(),{cache:"no-store"})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(ed){
+          if(!ed || ed.date!==prev || !ed.boards) throw 0;
+          var ranks={};
+          Object.keys(ed.boards).forEach(function(k){
+            var items=(ed.boards[k]||{}).items||[], m={};
+            items.forEach(function(it,idx){ if(it.fullName) m[it.fullName]=it.rank||idx+1; });
+            if(Object.keys(m).length) ranks[k]=m;
+          });
+          PREV_RANKS=ranks;
+          var open=[].map.call(document.querySelectorAll(".brow.open"),function(el){return el.dataset.name;});
+          render();
+          open.forEach(function(n){
+            var el=document.querySelector('.brow[data-name="'+CSS.escape(n)+'"]');
+            if(el){ el.classList.add("open"); var h=el.querySelector(".brow-head"); if(h) h.setAttribute("aria-expanded","true"); }
+          });
+        })
+        .catch(function(){ next(i+1); });
+    })(0);
   }
   function load(){
     showLoading(REQ_DATE ? "正在加载 "+REQ_DATE+" 这一期…" : "正在加载最新一期…");
