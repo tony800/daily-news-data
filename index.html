@@ -441,7 +441,7 @@ function detailHTML(it){
   const hasDetail=d.what||d.problem||(d.features&&d.features.length)||d.who||d.tryIt||d.maturity||d.testView;
   return `${sec("它是什么",d.what)}${sec("解决什么问题",d.problem)}
     ${d.features&&d.features.length?`<h5>核心功能</h5><ul>${d.features.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`:""}
-    ${sec("适合谁",d.who)}${sec("怎么快速试",d.tryIt)}${sec("成熟度与风险",d.maturity)}${sec("测开视角",d.testView)}
+    ${sec("适合谁",d.who)}${sec("上手方式",d.tryIt)}${sec("状态与限制",d.maturity)}${sec("测开视角",d.testView)}
     ${hasDetail?"":`<p>${esc(it.summaryZh||"")}</p>`}
     <p class="links"><a href="https://github.com/${esc(it.fullName)}" target="_blank" rel="noopener">GitHub 仓库</a>
       ${it.sourceUrl?`　·　<a href="${esc(it.sourceUrl)}" target="_blank" rel="noopener">数据来源（${esc(it.sourceName||"")}）</a>`:""}</p>`;
