@@ -301,6 +301,8 @@ const SECTION_DEFS=[
   ["community","社区与生态"]
 ];
 const SEC_LABEL={}; SECTION_DEFS.forEach(([k,l])=>SEC_LABEL[k]=l);
+/* publishedAt 可能是 ISO 时间（时效门禁按小时算，2026-12-19 起），显示统一成北京时间日期 */
+function fmtDate(s){ s=String(s||"").trim(); if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d=new Date(s); if(isNaN(d)) return s.slice(0,10); return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(d); }
 function daysDiff(a,b){ const d=(new Date(a+"T00:00:00")-new Date(b+"T00:00:00"))/86400000; return isNaN(d)?0:Math.round(d); }
 function cardId(key,idx){ return "card-"+key+"-"+idx; }
 
@@ -353,10 +355,10 @@ function storyHTML(key,n,idx){
   const isSec=key==="security";
   const id=cardId(key,idx);
   const isRead=readSet.has(id);
-  const old=daysDiff(ED_CUR.date||"", n.publishedAt||"")>7;
+  const old=daysDiff(ED_CUR.date||"", fmtDate(n.publishedAt||""))>7;
   const paras=(Array.isArray(n.body)&&n.body.length)? n.body : [n.whatHappened, n.impact].filter(Boolean);
   return `<article class="story${isRead?" is-read":""}" id="${id}" data-rel="${r}">
-    <div class="meta-line">${esc(SEC_LABEL[key]||key)} · ${esc(n.publishedAt||"")}${old?" · 背景":""} · 测开相关 ${r}/5</div>
+    <div class="meta-line">${esc(SEC_LABEL[key]||key)} · ${esc(fmtDate(n.publishedAt||""))}${old?" · 背景":""} · 测开相关 ${r}/5</div>
     <h3>${esc(n.headline||n.title||"")}</h3>
     <div class="body">${paras.map(p=>`<p>${esc(p)}</p>`).join("")}</div>
     ${n.evidence?`<p class="note"><b>口径与依据</b>　${esc(n.evidence)}</p>`:""}
@@ -504,7 +506,7 @@ if(!newsItems.length){
   const nav=$("nav-news"); if(nav) nav.style.display="";
   $("newsgrid").innerHTML=newsItems.map(n=>`
     <article class="story">
-      <div class="meta-line">${esc(n.publishedAt||"")} · 测开相关 ${n.relevance||0}/5</div>
+      <div class="meta-line">${esc(fmtDate(n.publishedAt||""))} · 测开相关 ${n.relevance||0}/5</div>
       <h3>${esc(n.headline||n.title||"")}</h3>
       <div class="body">${((Array.isArray(n.body)&&n.body.length)?n.body:[n.whatHappened,n.impact].filter(Boolean)).map(p=>`<p>${esc(p)}</p>`).join("")}</div>
       ${(n.facts&&n.facts.length)?`<div class="facts"><h5>关键事实</h5><ul>${n.facts.map(factItem).join("")}</ul></div>`:""}
@@ -518,7 +520,7 @@ if(!newsItems.length){
 function renderTools(){
 $("toolgrid").innerHTML=(ED_CUR.toolchain||[]).map(t=>`
   <div class="tool-entry">
-    <h4><span class="ver">${esc(t.tool)} ${esc(t.version||"")}</span><span class="tdate">${esc(t.date||"")}</span></h4>
+    <h4><span class="ver">${esc(t.tool)} ${esc(t.version||"")}</span><span class="tdate">${esc(fmtDate(t.date||""))}</span></h4>
     <p>${esc(t.changes||"")}</p>
     ${t.breaking?`<p><span class="k">破坏性变更</span>　${esc(t.breaking)}</p>`:""}
     ${t.advice?`<p><span class="k">建议</span>　${esc(t.advice)}</p>`:""}
