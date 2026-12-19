@@ -50,6 +50,9 @@ button{font-family:inherit}
 .lede{padding:34px 0 6px}
 .lede .lede-label{font-size:13px;color:var(--muted);letter-spacing:.18em;margin-bottom:12px}
 .lede p{font-family:var(--serif);font-size:20px;line-height:1.85;margin:0;font-weight:600}
+.lede p+p{margin-top:16px}
+.sec-intro p{margin:0}
+.sec-intro p+p{margin-top:8px}
 
 /* ---------- 板块 ---------- */
 h2.sec{font-family:var(--serif);font-weight:900;font-size:27px;line-height:1.35;margin:58px 0 8px}
@@ -190,7 +193,7 @@ footer .f-title{color:var(--ink);font-weight:700;font-size:14px}
 <div class="wrap">
   <section class="lede">
     <div class="lede-label">今日结论</div>
-    <p id="conclusion"></p>
+    <div id="conclusion"></div>
   </section>
 
   <h2 class="sec" id="picks">编辑精选</h2>
@@ -247,6 +250,8 @@ let curBoard="daily", curCat="全部";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US");
+/* 总结类文字按空行（\n\n）分段渲染；单换行也认。数据端一件事一段，禁止整坨长段落。 */
+const parasHTML=t=>String(t??"").split(/\n\s*\n|\n/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join("");
 /* 当前渲染的数据：先用内嵌 ED，拉到更新一期后换成新数据重渲染 */
 let ED_CUR = ED;
 const byName={};
@@ -279,7 +284,7 @@ $("pickgrid").innerHTML = (ED_CUR.picks||[]).map((p,i)=>`
   <div class="pick" data-name="${esc(p.fullName)}" data-sec="${esc(p.sectionKey||"")}">
     <div class="num">${String(i+1).padStart(2,"0")}</div>
     <div><div class="pick-name">${esc(p.title||p.fullName)}</div>
-    <p>${esc(p.reason)}</p>
+    ${parasHTML(p.reason)}
     <a class="pick-link" href="${p.sectionKey?("#"+esc(p.sectionKey)):"#boards"}">${p.sectionKey?"查看条目 →":"在榜单中查看 →"}</a></div>
   </div>`).join("");
 }
@@ -355,7 +360,7 @@ function renderSections(){
     if(!raw.length) body=`<div class="nonews">今日无新事</div>`;
     else if(!entries.length) body=`<div class="nonews">已按相关度 ≥4 筛选，本板块暂无符合条目。</div>`;
     else body=entries.map(e=>storyHTML(key,e.item,e.idx)).join("");
-    return `<h2 class="sec" id="${key}">${label}</h2><p class="sec-intro">${esc(intro)}</p>${body}`;
+    return `<h2 class="sec" id="${key}">${label}</h2><div class="sec-intro">${parasHTML(intro)}</div>${body}`;
   }).join("");
 }
 $("sections-root").addEventListener("click",e=>{
@@ -537,7 +542,7 @@ function renderAll(){
   }
   document.title = "每日要闻 · " + (ED_CUR.date||"");
   $("hdate").innerHTML = esc(ED_CUR.date||"") + " · 北京时间" + (window.__fetchNote ? ' <span style="color:var(--danger)">' + esc(window.__fetchNote) + "</span>" : "");
-  $("conclusion").textContent = ED_CUR.conclusion || "";
+  $("conclusion").innerHTML = parasHTML(ED_CUR.conclusion || "");
   loadRead();
   renderPicks();
   renderSections();
